@@ -1,0 +1,204 @@
+@page "/productos"
+@rendermode InteractiveServer
+@using SistemaFacturacion.Domain
+@using SistemaFacturacion.Application.Services
+@inject ProductoService ProductoSvc
+@inject CategoriaService CategoriaSvc
+
+<PageTitle>Productos</PageTitle>
+
+<h1>Administración de Productos</h1>
+
+<div class="row">
+    <div class="col-md-5">
+        <h3>@(productoEnEdicion.Id == 0 ? "Nuevo Producto" : "Editar Producto")</h3>
+        <EditForm Model="@productoEnEdicion" OnValidSubmit="GuardarProducto" FormName="FormularioProducto">
+            <DataAnnotationsValidator />
+            <div class="mb-3">
+                <label class="form-label">Código:</label>
+                <InputText class="form-control" @bind-Value="productoEnEdicion.Codigo" disabled="@(productoEnEdicion.Id != 0)" />
+                <ValidationMessage For="@(() => productoEnEdicion.Codigo)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Nombre:</label>
+                <InputText class="form-control" @bind-Value="productoEnEdicion.Nombre" />
+                <ValidationMessage For="@(() => productoEnEdicion.Nombre)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Descripción:</label>
+                <InputTextArea class="form-control" @bind-Value="productoEnEdicion.Descripcion" />
+                <ValidationMessage For="@(() => productoEnEdicion.Descripcion)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Precio Unitario:</label>
+                <InputNumber class="form-control" @bind-Value="productoEnEdicion.PrecioUnitario" />
+                <ValidationMessage For="@(() => productoEnEdicion.PrecioUnitario)" />
+            </div>
+             <div class="mb-3">
+                <label class="form-label">Stock:</label>
+                <InputNumber class="form-control" @bind-Value="productoEnEdicion.Stock" />
+                <ValidationMessage For="@(() => productoEnEdicion.Stock)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Categoría:</label>
+                <InputSelect class="form-select" @bind-Value="productoEnEdicion.CategoriaId">
+                    <option value="0">-- Seleccione una categoría --</option>
+                    @if (listaCategorias != null)
+                    {
+                        @foreach (var categoria in listaCategorias)
+                        {
+                            <option value="@categoria.Id">@categoria.Nombre</option>
+                        }
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => productoEnEdicion.CategoriaId)" />
+            </div>
+            <button type="submit" class="btn btn-success">Guardar</button>
+            @if (productoEnEdicion.Id != 0)
+            {
+                <button type="button" class="btn btn-secondary" @onclick="CancelarEdicion">Cancelar</button>
+            }
+        </EditForm>
+    </div>
+    <div class="col-md-7">
+        <h3>Listado de Productos</h3>
+        @if (listaProductos == null)
+        {
+            <p><em>Cargando...</em></p>
+        }
+        else
+        {
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Precio</th>
+                        <th>Stock</th>
+                        <th>Categoría</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var producto in listaProductos)
+                    {
+                        <tr>
+                            <td>@producto.Nombre</td>
+                            <td>@producto.PrecioUnitario.ToString("C")</td>
+                            <td>@producto.Stock</td>
+                            <td>@(producto.Categoria?.Nombre)</td>
+                            <td>
+                                <button class="btn btn-sm btn-primary" @onclick="() => IniciarEdicion(producto)">Editar</button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => PrepararDesactivacion(producto)">Desactivar</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="modal fade @modalClass" style="display:@(showModal ? "block" : "none")" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirmar Desactivación</h5>
+                <button type="button" class="btn-close" @onclick="CerrarModal"></button>
+            </div>
+            <div class="modal-body">
+                <p>¿Estás seguro de que quieres desactivar el producto "<strong>@productoParaDesactivar?.Nombre</strong>"?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CerrarModal">Cancelar</button>
+                <button type="button" class="btn btn-danger" @onclick="ConfirmarDesactivacion">Desactivar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (showModal)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
+@code {
+    private IEnumerable<Producto>? listaProductos;
+    private IEnumerable<Categoria>? listaCategorias;
+    private Producto productoEnEdicion = new();
+    private Producto? productoParaDesactivar;
+    private bool showModal = false;
+    private string modalClass = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        listaProductos = await ProductoSvc.GetAllProductos();
+        listaCategorias = await CategoriaSvc.GetAllCategorias();
+    }
+    
+    private void IniciarEdicion(Producto producto)
+    {
+        productoEnEdicion = new Producto
+        {
+            Id = producto.Id,
+            Codigo = producto.Codigo,
+            Nombre = producto.Nombre,
+            Descripcion = producto.Descripcion,
+            PrecioUnitario = producto.PrecioUnitario,
+            Stock = producto.Stock,
+            CategoriaId = producto.CategoriaId
+        };
+    }
+
+    private void CancelarEdicion()
+    {
+        productoEnEdicion = new();
+    }
+
+    private async Task GuardarProducto()
+    {
+        if (productoEnEdicion.CategoriaId == 0)
+        {
+            return;
+        }
+
+        if (productoEnEdicion.Id == 0)
+        {
+            await ProductoSvc.AddProducto(productoEnEdicion);
+        }
+        else
+        {
+            await ProductoSvc.UpdateProducto(productoEnEdicion);
+        }
+        
+        CancelarEdicion();
+        await CargarDatos();
+    }
+
+    private void PrepararDesactivacion(Producto producto)
+    {
+        productoParaDesactivar = producto;
+        showModal = true;
+        modalClass = "show";
+    }
+
+    private async Task ConfirmarDesactivacion()
+    {
+        if (productoParaDesactivar != null)
+        {
+            await ProductoSvc.DesactivarProducto(productoParaDesactivar.Id);
+            CerrarModal();
+            await CargarDatos();
+        }
+    }
+
+    private void CerrarModal()
+    {
+        showModal = false;
+        modalClass = "";
+    }
+}

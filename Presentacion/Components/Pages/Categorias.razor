@@ -1,0 +1,147 @@
+@page "/categorias"
+@rendermode InteractiveServer
+@using SistemaFacturacion.Domain
+@using SistemaFacturacion.Application.Services
+@inject CategoriaService CategoriaSvc
+
+<PageTitle>Categorías</PageTitle>
+
+<h1>Administración de Categorías</h1>
+
+<div class="row">
+    <div class="col-md-5">
+        <h3>@(categoriaEnEdicion.Id == 0 ? "Nueva Categoría" : "Editar Categoría")</h3>
+        <EditForm Model="@categoriaEnEdicion" OnValidSubmit="GuardarCategoria" FormName="FormularioCategoria">
+            <DataAnnotationsValidator />
+            <div class="mb-3">
+                <label class="form-label">Nombre:</label>
+                <InputText class="form-control" @bind-Value="categoriaEnEdicion.Nombre" />
+                <ValidationMessage For="@(() => categoriaEnEdicion.Nombre)" />
+            </div>
+            <button type="submit" class="btn btn-success">Guardar</button>
+            @if (categoriaEnEdicion.Id != 0)
+            {
+                <button type="button" class="btn btn-secondary" @onclick="CancelarEdicion">Cancelar</button>
+            }
+        </EditForm>
+    </div>
+    <div class="col-md-7">
+        <h3>Listado de Categorías</h3>
+        @if (listaCategorias == null)
+        {
+            <p><em>Cargando...</em></p>
+        }
+        else
+        {
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var categoria in listaCategorias)
+                    {
+                        <tr>
+                            <td>@categoria.Nombre</td>
+                            <td>
+                                <button class="btn btn-sm btn-primary" @onclick="() => IniciarEdicion(categoria)">Editar</button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => PrepararDesactivacion(categoria)">Desactivar</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="modal fade @modalClass" style="display:@(showModal ? "block" : "none")" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirmar Desactivación</h5>
+                <button type="button" class="btn-close" @onclick="CerrarModal"></button>
+            </div>
+            <div class="modal-body">
+                <p>¿Estás seguro de que quieres desactivar la categoría "<strong>@categoriaParaDesactivar?.Nombre</strong>"?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CerrarModal">Cancelar</button>
+                <button type="button" class="btn btn-danger" @onclick="ConfirmarDesactivacion">Desactivar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (showModal)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
+@code {
+    private IEnumerable<Categoria>? listaCategorias;
+    private Categoria categoriaEnEdicion = new();
+    private Categoria? categoriaParaDesactivar;
+    private bool showModal = false;
+    private string modalClass = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarCategorias();
+    }
+
+    private async Task CargarCategorias()
+    {
+        listaCategorias = await CategoriaSvc.GetAllCategorias();
+    }
+
+    private void IniciarEdicion(Categoria categoria)
+    {
+        categoriaEnEdicion = new Categoria { Id = categoria.Id, Nombre = categoria.Nombre };
+    }
+
+    private void CancelarEdicion()
+    {
+        categoriaEnEdicion = new();
+    }
+
+    private async Task GuardarCategoria()
+    {
+        if (categoriaEnEdicion.Id == 0)
+        {
+            await CategoriaSvc.AddCategoria(categoriaEnEdicion);
+        }
+        else
+        {
+            await CategoriaSvc.UpdateCategoria(categoriaEnEdicion);
+        }
+        
+        CancelarEdicion();
+        await CargarCategorias();
+    }
+
+    private void PrepararDesactivacion(Categoria categoria)
+    {
+        categoriaParaDesactivar = categoria;
+        showModal = true;
+        modalClass = "show";
+    }
+
+    private async Task ConfirmarDesactivacion()
+    {
+        if (categoriaParaDesactivar != null)
+        {
+            await CategoriaSvc.DeleteCategoria(categoriaParaDesactivar.Id);
+            CerrarModal();
+            await CargarCategorias();
+        }
+    }
+
+    private void CerrarModal()
+    {
+        showModal = false;
+        modalClass = "";
+    }
+}

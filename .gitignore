@@ -1,0 +1,36 @@
+# User-specific files
+# Archivos que guardan las preferencias personales del desarrollador en Visual Studio,
+# como qué ventanas tiene abiertas, puntos de interrupción, etc. No son parte del código fuente.
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build artifacts
+# Carpetas que contienen el código compilado (.dll, .exe) y los archivos intermedios.
+# Estos se generan automáticamente cada vez que compilas el proyecto, por lo que nunca
+# deben estar en el control de versiones.
+[Bb]in/
+[Oo]bj/
+
+# IDE folders
+# Carpeta interna que Visual Studio crea para gestionar la solución. Contiene
+# información temporal y de caché específica de tu máquina.
+.vs/
+
+# Secrets and local configuration
+# ¡¡¡LA SECCIÓN MÁS IMPORTANTE!!!
+# Ignoramos estos archivos para que tu cadena de conexión con la contraseña de la base de datos
+# NUNCA se suba a GitHub. Es una brecha de seguridad grave subir secretos.
+appsettings.json
+appsettings.Development.json
+
+# Rider/JetBrains specific
+# Archivos específicos de la familia de IDEs de JetBrains (como Rider).
+.idea/
+*.sln.iml
+
+# OS generated files
+# Archivos de caché y metadatos generados por los sistemas operativos.
+Thumbs.db
+.DS_Store

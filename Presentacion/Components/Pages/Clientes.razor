@@ -1,0 +1,185 @@
+@page "/clientes"
+@rendermode InteractiveServer
+@using SistemaFacturacion.Domain
+@using SistemaFacturacion.Application.Services
+@inject ClienteService ClienteSvc
+
+<PageTitle>Clientes</PageTitle>
+
+<h1>Administración de Clientes</h1>
+
+<div class="row">
+    <div class="col-md-5">
+        <h3>@(clienteEnEdicion.Id == 0 ? "Nuevo Cliente" : "Editar Cliente")</h3>
+        <EditForm Model="@clienteEnEdicion" OnValidSubmit="GuardarCliente" FormName="FormularioCliente">
+            <DataAnnotationsValidator />
+            <div class="mb-3">
+                <label class="form-label">Identificación:</label>
+                <InputText class="form-control" @bind-Value="clienteEnEdicion.Identificacion" disabled= '@(clienteEnEdicion.Id != 0)' />
+                <ValidationMessage For="@(() => clienteEnEdicion.Identificacion)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Nombre:</label>
+                <InputText class="form-control" @bind-Value="clienteEnEdicion.Nombre" />
+                <ValidationMessage For="@(() => clienteEnEdicion.Nombre)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Apellido:</label>
+                <InputText class="form-control" @bind-Value="clienteEnEdicion.Apellido" />
+                <ValidationMessage For="@(() => clienteEnEdicion.Apellido)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Dirección:</label>
+                <InputText class="form-control" @bind-Value="clienteEnEdicion.Direccion" />
+                <ValidationMessage For="@(() => clienteEnEdicion.Direccion)" />
+            </div>
+             <div class="mb-3">
+                <label class="form-label">Teléfono:</label>
+                <InputText class="form-control" @bind-Value="clienteEnEdicion.Telefono" />
+                <ValidationMessage For="@(() => clienteEnEdicion.Telefono)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Email:</label>
+                <InputText class="form-control" @bind-Value="clienteEnEdicion.Email" />
+                <ValidationMessage For="@(() => clienteEnEdicion.Email)" />
+            </div>
+            <button type="submit" class="btn btn-success">Guardar</button>
+            @if (clienteEnEdicion.Id != 0)
+            {
+                <button type="button" class="btn btn-secondary" @onclick="CancelarEdicion">Cancelar</button>
+            }
+        </EditForm>
+    </div>
+    <div class="col-md-7">
+        <h3>Listado de Clientes</h3>
+        @if (listaClientes == null)
+        {
+            <p><em>Cargando...</em></p>
+        }
+        else
+        {
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Nombre Completo</th>
+                        <th>Identificación</th>
+                        <th>Email</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var cliente in listaClientes)
+                    {
+                        <tr>
+                            <td>@cliente.Nombre @cliente.Apellido</td>
+                            <td>@cliente.Identificacion</td>
+                            <td>@cliente.Email</td>
+                            <td>
+                                <button class="btn btn-sm btn-primary" @onclick="() => IniciarEdicion(cliente)">Editar</button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => PrepararDesactivacion(cliente)">Desactivar</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="modal fade @modalClass" style="display:@(showModal ? "block" : "none")" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirmar Desactivación</h5>
+                <button type="button" class="btn-close" @onclick="CerrarModal"></button>
+            </div>
+            <div class="modal-body">
+                <p>¿Estás seguro de que quieres desactivar a <strong>@clienteParaDesactivar?.Nombre @clienteParaDesactivar?.Apellido</strong>?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CerrarModal">Cancelar</button>
+                <button type="button" class="btn btn-danger" @onclick="ConfirmarDesactivacion">Desactivar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (showModal)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
+@code {
+    private IEnumerable<Cliente>? listaClientes;
+    private Cliente clienteEnEdicion = new();
+    private Cliente? clienteParaDesactivar;
+    private bool showModal = false;
+    private string modalClass = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarClientes();
+    }
+
+    private async Task CargarClientes()
+    {
+        listaClientes = await ClienteSvc.GetAllClientes();
+    }
+
+    private void IniciarEdicion(Cliente cliente)
+    {
+        clienteEnEdicion = new Cliente
+        {
+            Id = cliente.Id,
+            Identificacion = cliente.Identificacion,
+            Nombre = cliente.Nombre,
+            Apellido = cliente.Apellido,
+            Direccion = cliente.Direccion,
+            Telefono = cliente.Telefono,
+            Email = cliente.Email
+        };
+    }
+
+    private void CancelarEdicion()
+    {
+        clienteEnEdicion = new();
+    }
+
+    private async Task GuardarCliente()
+    {
+        if (clienteEnEdicion.Id == 0)
+        {
+            await ClienteSvc.AddCliente(clienteEnEdicion);
+        }
+        else
+        {
+            await ClienteSvc.UpdateCliente(clienteEnEdicion);
+        }
+        
+        CancelarEdicion();
+        await CargarClientes();
+    }
+
+    private void PrepararDesactivacion(Cliente cliente)
+    {
+        clienteParaDesactivar = cliente;
+        showModal = true;
+        modalClass = "show";
+    }
+
+    private async Task ConfirmarDesactivacion()
+    {
+        if (clienteParaDesactivar != null)
+        {
+            await ClienteSvc.DesactivarCliente(clienteParaDesactivar.Id);
+            CerrarModal();
+            await CargarClientes();
+        }
+    }
+
+    private void CerrarModal()
+    {
+        showModal = false;
+        modalClass = "";
+    }
+}

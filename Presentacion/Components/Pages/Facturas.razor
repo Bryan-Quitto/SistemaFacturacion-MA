@@ -1,0 +1,53 @@
+@page "/facturas"
+@rendermode InteractiveServer
+@using SistemaFacturacion.Domain
+@using SistemaFacturacion.Application.Services
+@inject FacturaService FacturaSvc
+
+<PageTitle>Listado de Facturas</PageTitle>
+
+<h1>Historial de Facturas</h1>
+
+@if (listaFacturas == null)
+{
+    <p><em>Cargando facturas...</em></p>
+}
+else if (!listaFacturas.Any())
+{
+    <div class="alert alert-info">
+        No se han encontrado facturas. <a href="/crear-factura">Crea la primera</a>.
+    </div>
+}
+else
+{
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>Número de Factura</th>
+                <th>Cliente</th>
+                <th>Fecha de Emisión</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var factura in listaFacturas)
+            {
+                <tr>
+                    <td>@factura.NumeroFactura</td>
+                    <td>@factura.Cliente?.Nombre @factura.Cliente?.Apellido</td>
+                    <td>@factura.FechaEmision.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@factura.Total.ToString("C")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IEnumerable<Factura>? listaFacturas;
+
+    protected override async Task OnInitializedAsync()
+    {
+        listaFacturas = await FacturaSvc.GetAllFacturasAsync();
+    }
+}

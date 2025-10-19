@@ -1,0 +1,263 @@
+@page "/crear-factura"
+@rendermode InteractiveServer
+@using SistemaFacturacion.Domain
+@using SistemaFacturacion.Application.Services
+@inject ClienteService ClienteSvc
+@inject ProductoService ProductoSvc
+@inject FacturaService FacturaSvc
+
+<PageTitle>Nueva Factura</PageTitle>
+
+@if (!string.IsNullOrEmpty(mensajeExito))
+{
+    <div class="alert alert-success" role="alert">
+        @mensajeExito
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(mensajeError))
+{
+    <div class="alert alert-danger" role="alert">
+        @mensajeError
+    </div>
+}
+
+<h1>Crear Nueva Factura</h1>
+
+<EditForm Model="@nuevaFactura" OnValidSubmit="GuardarFactura" FormName="FormularioFactura">
+    <DataAnnotationsValidator />
+    
+    <div class="card">
+        <div class="card-header">
+            <h4>Datos del Cliente</h4>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Seleccionar Cliente:</label>
+                <select class="form-select" @onchange="ClienteSeleccionado" value="@nuevaFactura.ClienteId">
+                    <option value="0">-- Seleccione un cliente --</option>
+                    @if (listaClientes != null)
+                    {
+                        @foreach (var cliente in listaClientes)
+                        {
+                            <option value="@cliente.Id">@cliente.Nombre @cliente.Apellido</option>
+                        }
+                    }
+                </select>
+                <ValidationMessage For="@(() => nuevaFactura.ClienteId)" />
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">
+            <h4>Añadir Productos</h4>
+        </div>
+        <div class="card-body">
+            <div class="row align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label">Producto:</label>
+                    <select class="form-select" @bind="productoSeleccionadoId">
+                         <option value="0">-- Seleccione un producto --</option>
+                        @if (listaProductos != null)
+                        {
+                            @foreach (var producto in listaProductos)
+                            {
+                                <option value="@producto.Id">@producto.Nombre (@producto.Stock disponibles)</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Cantidad:</label>
+                    <InputNumber class="form-control" @bind-Value="cantidadProducto" />
+                </div>
+                <div class="col-md-3">
+                    <button type="button" class="btn btn-primary w-100" @onclick="AgregarLinea">Añadir a la Factura</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h3 class="mt-4">Detalles de la Factura</h3>
+    <table class="table table-bordered">
+        <thead class="table-dark">
+            <tr>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Precio Unit.</th>
+                <th>Subtotal</th>
+                <th>Acción</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var detalle in detallesDeFactura)
+            {
+                <tr>
+                    <td>@detalle.Producto?.Nombre</td>
+                    <td>@detalle.Cantidad</td>
+                    <td>@detalle.PrecioUnitario.ToString("C")</td>
+                    <td>@detalle.SubtotalLinea.ToString("C")</td>
+                    <td>
+                        <button type="button" class="btn btn-danger btn-sm" @onclick="() => EliminarLinea(detalle)">Quitar</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3" class="text-end"><strong>Subtotal:</strong></td>
+                <td colspan="2">@subtotal.ToString("C")</td>
+            </tr>
+            <tr>
+                <td colspan="3" class="text-end"><strong>Impuestos (12%):</strong></td>
+                <td colspan="2">@impuestos.ToString("C")</td>
+            </tr>
+            <tr>
+                <td colspan="3" class="text-end"><strong>Total a Pagar:</strong></td>
+                <td colspan="2"><strong>@total.ToString("C")</strong></td>
+            </tr>
+        </tfoot>
+    </table>
+    
+    <div class="text-end mt-4">
+        <button type="submit" class="btn btn-success btn-lg" disabled="@isSaving">
+             @if (isSaving)
+            {
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                <span> Guardando...</span>
+            }
+            else
+            {
+                <span>Guardar Factura</span>
+            }
+        </button>
+    </div>
+</EditForm>
+
+
+@code {
+    private Factura nuevaFactura = new();
+    private List<DetalleFactura> detallesDeFactura = new();
+    private IEnumerable<Cliente>? listaClientes;
+    private IEnumerable<Producto>? listaProductos;
+
+    private int productoSeleccionadoId;
+    private int cantidadProducto = 1;
+
+    private decimal subtotal = 0;
+    private decimal impuestos = 0;
+    private decimal total = 0;
+    
+    private string? mensajeExito;
+    private string? mensajeError;
+    private bool isSaving = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        listaClientes = await ClienteSvc.GetAllClientes();
+        listaProductos = await ProductoSvc.GetAllProductos();
+    }
+
+    private void AgregarLinea()
+    {
+        LimpiarMensajes();
+        if (productoSeleccionadoId == 0 || cantidadProducto <= 0) return;
+
+        var producto = listaProductos?.FirstOrDefault(p => p.Id == productoSeleccionadoId);
+        if (producto == null) return;
+
+        var detalleExistente = detallesDeFactura.FirstOrDefault(d => d.ProductoId == productoSeleccionadoId);
+
+        if (detalleExistente != null)
+        {
+            int nuevaCantidad = detalleExistente.Cantidad + cantidadProducto;
+            if (producto.Stock < nuevaCantidad)
+            {
+                mensajeError = $"No hay suficiente stock para '{producto.Nombre}'. Disponible: {producto.Stock}.";
+                return;
+            }
+            detalleExistente.Cantidad = nuevaCantidad;
+        }
+        else
+        {
+            if (producto.Stock < cantidadProducto)
+            {
+                mensajeError = $"No hay suficiente stock para '{producto.Nombre}'. Disponible: {producto.Stock}.";
+                return;
+            }
+
+            var nuevoDetalle = new DetalleFactura
+            {
+                ProductoId = producto.Id,
+                Producto = producto,
+                Cantidad = cantidadProducto,
+                PrecioUnitario = producto.PrecioUnitario
+            };
+            detallesDeFactura.Add(nuevoDetalle);
+        }
+
+        CalcularTotales();
+        StateHasChanged();
+
+        productoSeleccionadoId = 0;
+        cantidadProducto = 1;
+    }
+
+    private void EliminarLinea(DetalleFactura detalle)
+    {
+        detallesDeFactura.Remove(detalle);
+        CalcularTotales();
+    }
+
+    private void CalcularTotales()
+    {
+        subtotal = detallesDeFactura.Sum(d => d.SubtotalLinea);
+        impuestos = subtotal * 0.12m;
+        total = subtotal + impuestos;
+    }
+
+    private void ClienteSeleccionado(ChangeEventArgs e)
+    {
+        LimpiarMensajes();
+        var clienteIdStr = e.Value?.ToString();
+        if (int.TryParse(clienteIdStr, out int clienteId))
+        {
+            nuevaFactura.ClienteId = clienteId;
+        }
+    }
+
+    private async Task GuardarFactura()
+    {
+        LimpiarMensajes();
+        isSaving = true;
+
+        if (!detallesDeFactura.Any())
+        {
+            mensajeError = "Debe añadir al menos un producto a la factura.";
+            isSaving = false;
+            return;
+        }
+
+        nuevaFactura.Detalles = detallesDeFactura;
+        await FacturaSvc.CrearFacturaAsync(nuevaFactura);
+        
+        mensajeExito = $"Factura {nuevaFactura.NumeroFactura} guardada con éxito.";
+        ResetearFormulario();
+        isSaving = false;
+    }
+    
+    private void ResetearFormulario()
+    {
+        nuevaFactura = new Factura();
+        detallesDeFactura.Clear();
+        CalcularTotales();
+        StateHasChanged();
+    }
+
+    private void LimpiarMensajes()
+    {
+        mensajeExito = null;
+        mensajeError = null;
+    }
+}
